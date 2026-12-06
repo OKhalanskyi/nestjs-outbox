@@ -148,6 +148,12 @@ await this.prisma.$transaction(async (tx) => {
 | `published` | Acknowledged by `OutboxTransport.publish` (`published_at` recorded) |
 | `dead_letter` | Reached `maxAttempts`; excluded from polling with `last_error` retained for inspection |
 
+## Batch Publishing, Dead-Letter Replay & Pruning
+
+- **High-throughput batching (`publishBatch`)**: Implement `transport.publishBatch(records)` (for example with AWS SQS `SendMessageBatch` or Kafka `sendBatch`). Return `{ failed: { [recordId]: error } }` to retry failed entries individually while marking succeeded entries `published`.
+- **Dead-letter replay**: Call `await outbox.replayDeadLetters([id1, id2])` to reset `dead_letter` rows back to `pending` (`attempts = 0`).
+- **Retention cleanup**: Schedule `await outbox.prunePublished(olderThanDate)` to remove historical `published` rows.
+
 ## Testing with `MemoryOutboxStore`
 
 For fast unit and integration tests without PostgreSQL, swap in `MemoryOutboxStore` and drive delivery deterministically with `OutboxRelayService.processBatch()`:

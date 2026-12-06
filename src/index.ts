@@ -12,6 +12,7 @@ export {
   OUTBOX_TRANSPORT,
 } from './constants.js';
 export type {
+  BatchPublishResult,
   ClaimedOutboxRecord,
   EnqueueOutboxMessage,
   OutboxModuleAsyncOptions,

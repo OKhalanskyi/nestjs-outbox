@@ -274,6 +274,44 @@ export class PostgresOutboxStore implements OutboxStore<SqlQueryable> {
     return updated.status === 'dead_letter' ? 'dead_letter' : 'retry';
   }
 
+  async replayDeadLetters(
+    ids: readonly string[],
+    now: Date = new Date(),
+  ): Promise<number> {
+    if (ids.length === 0) {
+      return 0;
+    }
+
+    const placeholders = ids.map((_, idx) => `$${idx + 2}::uuid`).join(', ');
+    const sql = [
+      `UPDATE ${this.quotedTable}`,
+      `SET status = 'pending',`,
+      `    attempts = 0,`,
+      `    available_at = $1::timestamptz,`,
+      `    last_error = NULL,`,
+      `    locked_until = NULL,`,
+      `    lock_token = NULL`,
+      `WHERE status = 'dead_letter'`,
+      `  AND id IN (${placeholders})`,
+      `RETURNING id`,
+    ].join('\n');
+
+    const { rows } = await this.db.query<{ id: string }>(sql, [now, ...ids]);
+    return rows.length;
+  }
+
+  async prunePublished(olderThan: Date): Promise<number> {
+    const sql = [
+      `DELETE FROM ${this.quotedTable}`,
+      `WHERE status = 'published'`,
+      `  AND published_at <= $1::timestamptz`,
+      `RETURNING id`,
+    ].join('\n');
+
+    const { rows } = await this.db.query<{ id: string }>(sql, [olderThan]);
+    return rows.length;
+  }
+
   private mapRow(row: RawOutboxRow): OutboxRecord {
     const parsedPayload =
       typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;

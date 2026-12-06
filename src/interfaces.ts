@@ -91,14 +91,43 @@ export interface OutboxStore<TTx = unknown> {
     maxAttempts: number;
     nextAvailableAt: Date;
   }): Promise<'retry' | 'dead_letter' | 'stale_lease'>;
+
+  /**
+   * Optional: resets specified `dead_letter` message IDs back to `pending`
+   * (`attempts = 0`, `last_error = null`) for redelivery.
+   */
+  replayDeadLetters?(ids: readonly string[], now?: Date): Promise<number>;
+
+  /**
+   * Optional: deletes historical `published` messages older than `olderThan`
+   * and returns the count of deleted rows.
+   */
+  prunePublished?(olderThan: Date): Promise<number>;
+}
+
+export interface BatchPublishResult {
+  /**
+   * Map or record of message `id` -> failure reason for partial batch failures
+   * (e.g. AWS SQS `SendMessageBatchResult.Failed`). Any claimed record not
+   * listed in `failed` is marked `published`.
+   */
+  failed?: ReadonlyMap<string, unknown> | Record<string, unknown>;
 }
 
 export interface OutboxTransport {
   /**
-   * Publishes a claimed outbox message to the external broker (SQS, NATS JetStream,
-   * Kafka, RabbitMQ, webhook, etc.). Must throw if broker acknowledgement fails.
+   * Publishes a single claimed outbox message to the external broker.
    */
   publish(record: ClaimedOutboxRecord): Promise<void>;
+
+  /**
+   * Optional high-throughput batch publisher (e.g. SQS `SendMessageBatch` or
+   * Kafka `sendBatch`). When provided, `OutboxRelayService` invokes
+   * `publishBatch(claimed)` once per tick instead of calling `publish` per row.
+   */
+  publishBatch?(
+    records: readonly ClaimedOutboxRecord[],
+  ): Promise<void | BatchPublishResult>;
 }
 
 export interface OutboxTickMetrics {

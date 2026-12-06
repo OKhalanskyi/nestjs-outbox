@@ -163,6 +163,42 @@ export class MemoryOutboxStore implements OutboxStore<TransactionalMemoryBuffer>
     return 'retry';
   }
 
+  async replayDeadLetters(
+    ids: readonly string[],
+    now: Date = new Date(),
+  ): Promise<number> {
+    let count = 0;
+    for (const id of ids) {
+      const record = this.records.get(id);
+      if (record && record.status === 'dead_letter') {
+        record.status = 'pending';
+        record.attempts = 0;
+        record.lastError = null;
+        record.lockedUntil = null;
+        record.lockToken = null;
+        record.availableAt = new Date(now.getTime());
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  async prunePublished(olderThan: Date): Promise<number> {
+    const cutoff = olderThan.getTime();
+    let removed = 0;
+    for (const [id, record] of this.records.entries()) {
+      if (
+        record.status === 'published' &&
+        record.publishedAt !== null &&
+        record.publishedAt.getTime() <= cutoff
+      ) {
+        this.records.delete(id);
+        removed += 1;
+      }
+    }
+    return removed;
+  }
+
   /** Test helper returning cloned snapshots of all stored records. */
   snapshot(): OutboxRecord[] {
     return Array.from(this.records.values()).map((r) => this.cloneRecord(r));

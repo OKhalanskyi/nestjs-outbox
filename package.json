@@ -1,6 +1,6 @@
 {
   "name": "@okhalanskyi/nestjs-outbox",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Transactional Outbox module for NestJS and PostgreSQL — atomic FOR UPDATE SKIP LOCKED relay, lease fencing, exponential backoff, and dead-lettering.",
   "keywords": [
     "nestjs",
@@ -59,6 +59,8 @@
     "@nestjs/core": "^11.0.0",
     "@nestjs/testing": "^11.0.0",
     "@types/node": "^22.0.0",
+    "@types/pg": "^8.11.10",
+    "pg": "^8.13.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "typescript": "^5.8.0",

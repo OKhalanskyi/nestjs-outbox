@@ -15,6 +15,7 @@ import {
   OUTBOX_TRANSPORT,
 } from './constants.js';
 import type {
+  ClaimedOutboxRecord,
   OutboxModuleOptions,
   OutboxStore,
   OutboxTickMetrics,
@@ -132,6 +133,44 @@ export class OutboxRelayService
       staleLeases: 0,
     };
 
+    if (claimed.length === 0) {
+      return metrics;
+    }
+
+    if (this.transport.publishBatch) {
+      try {
+        const result = await this.transport.publishBatch(claimed);
+        const failedLookup = this.normalizeFailedMap(result?.failed);
+
+        for (const record of claimed) {
+          if (failedLookup.has(record.id)) {
+            await this.recordFailure(
+              record,
+              failedLookup.get(record.id),
+              maxAttempts,
+              metrics,
+            );
+          } else {
+            const marked = await this.store.markPublished(
+              record.id,
+              record.lockToken,
+            );
+            if (marked) {
+              metrics.published += 1;
+            } else {
+              metrics.staleLeases += 1;
+            }
+          }
+        }
+      } catch (batchError) {
+        for (const record of claimed) {
+          await this.recordFailure(record, batchError, maxAttempts, metrics);
+        }
+      }
+
+      return metrics;
+    }
+
     for (const record of claimed) {
       try {
         await this.transport.publish(record);
@@ -142,31 +181,51 @@ export class OutboxRelayService
           metrics.staleLeases += 1;
         }
       } catch (error) {
-        this.options.onError?.(error, { phase: 'publish', recordId: record.id });
-        const nextAttempt = record.attempts + 1;
-        const delayMs = computeRetryDelayMs(nextAttempt, this.options.backoff);
-        const nextAvailableAt = new Date(Date.now() + delayMs);
-        const errorMessage =
-          error instanceof Error ? error.message : String(error);
-
-        const outcome = await this.store.markFailed({
-          id: record.id,
-          lockToken: record.lockToken,
-          error: errorMessage,
-          maxAttempts,
-          nextAvailableAt,
-        });
-
-        if (outcome === 'dead_letter') {
-          metrics.deadLettered += 1;
-        } else if (outcome === 'retry') {
-          metrics.retried += 1;
-        } else {
-          metrics.staleLeases += 1;
-        }
+        await this.recordFailure(record, error, maxAttempts, metrics);
       }
     }
 
     return metrics;
+  }
+
+  private normalizeFailedMap(
+    failed?: ReadonlyMap<string, unknown> | Record<string, unknown>,
+  ): Map<string, unknown> {
+    if (!failed) {
+      return new Map();
+    }
+    if (failed instanceof Map) {
+      return new Map(failed);
+    }
+    return new Map(Object.entries(failed));
+  }
+
+  private async recordFailure(
+    record: ClaimedOutboxRecord,
+    error: unknown,
+    maxAttempts: number,
+    metrics: OutboxTickMetrics,
+  ): Promise<void> {
+    this.options.onError?.(error, { phase: 'publish', recordId: record.id });
+    const nextAttempt = record.attempts + 1;
+    const delayMs = computeRetryDelayMs(nextAttempt, this.options.backoff);
+    const nextAvailableAt = new Date(Date.now() + delayMs);
+    const errorMessage = error instanceof Error ? error.message : String(error);
+
+    const outcome = await this.store.markFailed({
+      id: record.id,
+      lockToken: record.lockToken,
+      error: errorMessage,
+      maxAttempts,
+      nextAvailableAt,
+    });
+
+    if (outcome === 'dead_letter') {
+      metrics.deadLettered += 1;
+    } else if (outcome === 'retry') {
+      metrics.retried += 1;
+    } else {
+      metrics.staleLeases += 1;
+    }
   }
 }

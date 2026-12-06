@@ -41,4 +41,28 @@ export class OutboxService<TTx = unknown> {
     const created = await this.store.insert(messages, tx);
     return created as OutboxRecord<TPayload>[];
   }
+
+  /**
+   * Resets `dead_letter` messages back to `pending` (`attempts = 0`) so the
+   * relay worker attempts delivery again.
+   */
+  async replayDeadLetters(
+    ids: readonly string[],
+    now: Date = new Date(),
+  ): Promise<number> {
+    if (!this.store.replayDeadLetters) {
+      throw new Error('Configured OutboxStore does not implement replayDeadLetters()');
+    }
+    return this.store.replayDeadLetters(ids, now);
+  }
+
+  /**
+   * Deletes `published` messages older than `olderThan` and returns the count removed.
+   */
+  async prunePublished(olderThan: Date): Promise<number> {
+    if (!this.store.prunePublished) {
+      throw new Error('Configured OutboxStore does not implement prunePublished()');
+    }
+    return this.store.prunePublished(olderThan);
+  }
 }
