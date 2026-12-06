@@ -163,6 +163,12 @@ const store = new MemoryOutboxStore();
 // Supports simulated transactional commit/rollback via store.createTransaction()
 ```
 
+## Related Packages (NestJS Reliability Suite)
+
+- [`@okhalanskyi/nestjs-idempotency`](https://github.com/OKhalanskyi/nestjs-idempotency) — **Inbound HTTP layer:** Atomic `Idempotency-Key` request deduplication & response replay for Express and Fastify (Redis & PostgreSQL).
+- [`@okhalanskyi/nestjs-outbox`](https://github.com/OKhalanskyi/nestjs-outbox) — **Producer layer:** Transactional Outbox for NestJS & PostgreSQL (`FOR UPDATE SKIP LOCKED` relay, batch publishing, backoff & dead-lettering).
+- [`@okhalanskyi/nestjs-inbox`](https://github.com/OKhalanskyi/nestjs-inbox) — **Consumer layer:** Transactional Inbox & idempotent message consumer (`@IdempotentConsumer()`) for SQS, NATS JetStream, Kafka, and webhooks.
+
 ## License
 
 [MIT](./LICENSE)
