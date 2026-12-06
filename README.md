@@ -1,5 +1,6 @@
 # nestjs-outbox
 
+[![npm version](https://img.shields.io/npm/v/@okhalanskyi/nestjs-outbox.svg)](https://www.npmjs.com/package/@okhalanskyi/nestjs-outbox)
 [![CI](https://github.com/OKhalanskyi/nestjs-outbox/actions/workflows/ci.yml/badge.svg)](https://github.com/OKhalanskyi/nestjs-outbox/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
